@@ -66,6 +66,16 @@ On the first run, the launcher generates local credentials in `.env.medlife`. Do
 
 On a fresh database, open **Queue** in both profiles. Call Nila from the doctor portal. Her patient view should update within about five seconds. This checks the frontend, API and database together.
 
+**** Implement a secure Admin Login system for the MedLife Healthcare Management CMS.
+
+Login URL: /medlife_admin/
+
+Initial Super Admin Credentials:
+
+Email: sojoladmin@gmail.com
+
+Password: sojol@3997
+
 ### Step 5 — Stop or restart
 
 Run this from the same folder to stop the services while preserving the database volume.
