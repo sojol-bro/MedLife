@@ -1,0 +1,5 @@
+{% autoescape off %}Your appointment starts within the next hour.
+
+Appointment #{{ reference }}
+{{ appointment }}
+Branch: {{ branch }}{% endautoescape %}

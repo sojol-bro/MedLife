@@ -1,0 +1,163 @@
+HEALTHCARE & DIAGNOSTIC CENTER MANAGEMENT SYSTEM Requirement
+specification — Draft v0.1 Status: Proposed scope for discussion; not a
+final schema.
+
+1.  BUSINESS OBJECTIVE Centralize multi-branch operations, reduce
+    booking conflicts and waiting uncertainty, improve diagnostic
+    turnaround visibility, and protect patient information.
+
+2.  ASSUMPTIONS
+
+-   All patient data is fictional. One organization operates multiple
+    branches.
+-   Patients have a shared organization-wide identity; staff access is
+    branch-scoped unless explicitly authorized.
+-   Each appointment slot has capacity one. Doctors cannot have
+    overlapping sessions across branches.
+-   Queue order follows scheduled time among checked-in patients;
+    authorized staff may override with a recorded reason.
+-   Payment and notification integrations may be simulated. No clinical
+    diagnosis automation.
+
+3.  FUNCTIONAL REQUIREMENTS P0 — Core release FR-01 Authenticate users
+    and enforce server-side role and branch permissions. FR-02 Register
+    patients centrally; search existing records before registration;
+    review suspected duplicates manually. FR-03 Manage branches,
+    doctors, schedules, exceptions and available slots. FR-04 Book,
+    cancel and reschedule appointments atomically; reject conflicting
+    bookings; support idempotent retries. FR-05 Check in patients, issue
+    unique session serials, call, start, complete, skip and recall
+    consultations. FR-06 Broadcast authorized queue updates; reconnect
+    and retrieve current state after disconnect. FR-07 Cancel doctor
+    sessions, identify affected bookings and queue patient
+    notifications. FR-08 Record sensitive changes and access events in
+    restricted audit logs. FR-09 Send appointment reminders and queue
+    alerts through retryable background jobs. P1 — Secondary release
+    FR-10 Create diagnostic orders and individual test items; track
+    sample collection, processing and rejection. FR-11 Prepare, review,
+    reject, approve and publish versioned diagnostic reports; patients
+    see only published versions. FR-12 Generate itemized invoices;
+    record discounts, partial payments, outstanding balances and refunds
+    with authorization. FR-13 Provide branch-scoped dashboards for
+    appointments, waiting times, test turnaround and financial totals.
+    P2 — Deferred: payment gateway, insurance, pharmacy, telemedicine
+    and advanced analytics.
+
+4.  PROPOSED DATABASE ENTITIES (logical design, not executable SQL) P0:
+    branches(id PK, name, address, timezone, active) users(id PK, email
+    UNIQUE, password_hash, active, created_at) roles(id PK, name UNIQUE)
+    permissions(id PK, code UNIQUE) role_permissions(role_id FK,
+    permission_id FK; composite PK) user_roles(id PK, user_id FK,
+    role_id FK, branch_id FK nullable for authorized global roles)
+    patients(id PK, user_id FK nullable UNIQUE, patient_number UNIQUE,
+    name, date_of_birth, phone) doctors(id PK, user_id FK UNIQUE,
+    specialty, registration_number UNIQUE) doctor_branches(doctor_id FK,
+    branch_id FK; composite PK) doctor_sessions(id PK, doctor_id FK,
+    branch_id FK, starts_at, ends_at, status) appointment_slots(id PK,
+    session_id FK, starts_at, ends_at, status) appointments(id PK,
+    slot_id FK, patient_id FK, booked_by FK users, status, created_at,
+    version) queue_entries(id PK, appointment_id FK UNIQUE, session_id
+    FK, serial_number, status, checked_in_at, called_at, completed_at,
+    version) notifications(id PK, user_id FK, type, status, created_at,
+    read_at) outbox_events(id PK, event_type, payload, status, attempts,
+    next_attempt_at, created_at) audit_logs(id PK, actor_user_id FK
+    nullable, branch_id FK nullable, action, entity_type, entity_id,
+    request_id, reason, created_at) idempotency_keys(id PK, user_id FK,
+    operation, key, request_hash, response_reference, expires_at) P1:
+    diagnostic_tests(id PK, name, price, active) test_orders(id PK,
+    patient_id FK, branch_id FK, ordered_by FK users, appointment_id FK
+    nullable, status) test_order_items(id PK, order_id FK, test_id FK,
+    price_snapshot, status) samples(id PK, barcode UNIQUE, branch_id FK,
+    collected_by FK users, collected_at, status)
+    sample_test_items(sample_id FK, order_item_id FK; composite PK)
+    report_versions(id PK, order_item_id FK, version_number,
+    storage_key, status, prepared_by FK users, approved_by FK users
+    nullable, approved_at, published_at) invoices(id PK, patient_id FK,
+    branch_id FK, currency, status, created_at) invoice_items(id PK,
+    invoice_id FK, appointment_id FK nullable, order_item_id FK
+    nullable, description, quantity, unit_price, discount) payments(id
+    PK, invoice_id FK, amount, method, status, reference UNIQUE,
+    received_by FK users) refunds(id PK, payment_id FK, amount, reason,
+    approved_by FK users, status)
+
+5.  DATA INTEGRITY AND BUSINESS RULES
+
+-   Use foreign keys, NOT NULL, CHECK constraints and appropriate unique
+    indexes.
+-   PostgreSQL partial unique index on appointments(slot_id) for active
+    bookings; lock slot and session rows in a consistent order during
+    booking/cancellation.
+-   Prevent overlapping doctor sessions using a PostgreSQL exclusion
+    constraint for active time ranges; ensure slots fit their session
+    and do not overlap.
+-   UNIQUE(session_id, serial_number); allocate serials under session
+    lock; enforce one in-progress consultation per session.
+-   Validate legal status transitions on the server. Use optimistic
+    version checks for concurrent edits.
+-   Store timestamps in UTC; display branch-local time. Use decimal
+    money values, never floating point.
+-   Restrict published report edits; unique(order_item_id,
+    version_number); approver must differ from preparer.
+-   Lock financial records during payments/refunds; prevent over-refunds
+    and invalid balances. Preserve transaction history.
+-   Store report files privately; authorize each download. Do not expose
+    patient details in public queues or event payloads.
+-   Commit business changes and outbox events together. Retry delivery
+    with deduplication and bounded backoff; retain failed jobs for
+    review.
+
+6.  NON-FUNCTIONAL REQUIREMENTS Security: password hashing, secure
+    sessions, input validation, rate limits, TLS, least privilege,
+    secret management, audit access restrictions. Reliability: atomic
+    transactions, idempotency, structured error responses, recovery
+    after reconnect, retryable jobs. Performance: indexed queries,
+    pagination, avoid unnecessary polling; measure booking and queue
+    latency under concurrent load. Scalability: modular monolith
+    initially; separate background worker; shared database; add shared
+    event transport when scaling server instances. Recovery: scheduled
+    encrypted backups, restore testing, documented recovery targets
+    before production use. Privacy: minimum necessary data, fictional
+    seed records, restricted reports, no sensitive data in application
+    logs. Maintainability: migrations, modular code, automated tests,
+    API documentation, environment templates and CI.
+
+7.  PROPOSED STACK React or Next.js; Node.js/Express; PostgreSQL; REST;
+    Socket.IO; background worker using PostgreSQL outbox; Git/GitHub;
+    Docker optional. Hosting to be selected. Redis optional when
+    multi-instance scaling requires it.
+
+8.  ACCEPTANCE TESTS
+
+-   Two simultaneous requests for one slot: exactly one active booking
+    succeeds; other receives conflict response.
+-   Retrying identical booking request does not create another
+    appointment.
+-   Cancellation and booking race leaves no active booking on cancelled
+    session.
+-   Concurrent queue check-ins generate distinct serials; duplicate
+    check-in is rejected or returns existing entry.
+-   Unauthorized branch staff and unrelated patients cannot access
+    private records.
+-   Queue reconnect retrieves authoritative state; missed events do not
+    leave stale display.
+-   Failed notification does not roll back confirmed booking; retry does
+    not duplicate logical notification.
+-   Stale update is rejected rather than silently overwriting changes.
+-   Unapproved report cannot be downloaded; correction preserves earlier
+    version.
+-   Concurrent payments/refunds cannot violate invoice/payment limits.
+-   Backup can be restored in a test environment.
+
+9.  DELIVERY PLAN Phase 1: validate requirements, ERD, migrations,
+    authentication and branch access. Phase 2: schedules, booking
+    transactions and concurrency tests. Phase 3: check-in, live queue,
+    notifications and audit. Phase 4: diagnostics and report workflow if
+    core acceptance tests pass. Phase 5: basic finance, dashboard,
+    deployment and documentation if time permits.
+
+10. OPEN DECISIONS Confirm deadline, team size, consultation duration,
+    late-arrival policy, cancellation policy, patient identity
+    verification, report approval policy, financial rules, retention
+    policy and deployment budget before finalizing scope. This is a
+    demonstration system, not a claim of regulatory compliance or
+    clinical production readiness.

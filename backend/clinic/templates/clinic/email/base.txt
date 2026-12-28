@@ -1,0 +1,11 @@
+{% autoescape off %}MedLife | {{ title }}
+
+Hello {{ name }},
+
+{{ body }}
+
+{{ button }}
+{{ url }}
+
+MedLife Patient Services
+For private information, sign in to your portal.{% endautoescape %}

@@ -1,0 +1,1 @@
+{% autoescape off %}Your turn is approaching. Check your queue position and stay near reception.{% endautoescape %}

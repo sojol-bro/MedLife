@@ -1,0 +1,5 @@
+{% autoescape off %}Your appointment has been moved. Your updated appointment details are below.
+
+Appointment #{{ reference }}
+{{ appointment }}
+Branch: {{ branch }}{% endautoescape %}

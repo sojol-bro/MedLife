@@ -1,0 +1,1 @@
+{% autoescape off %}Your payment has been recorded. Open your statement for the transaction details.{% endautoescape %}

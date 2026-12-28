@@ -1,0 +1,1 @@
+{% autoescape off %}Your patient account is ready. Sign in to manage appointments and messages.{% endautoescape %}

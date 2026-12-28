@@ -1,0 +1,1 @@
+{% autoescape off %}Your doctor’s session has been cancelled. Open the portal to choose another appointment.{% endautoescape %}

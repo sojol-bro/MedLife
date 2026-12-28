@@ -1,0 +1,5 @@
+{% autoescape off %}Your appointment is confirmed.
+
+Appointment #{{ reference }}
+{{ appointment }}
+Branch: {{ branch }}{% endautoescape %}

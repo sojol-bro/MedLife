@@ -1,294 +1,164 @@
-# MedLife
+﻿# MedLife
+A working development build of a multi-branch clinic system. React, TypeScript, Vite, Tailwind, Django REST Framework and PostgreSQL. All names, addresses, portraits and clinical examples are fictional.
 
-## 1. What to install first
-
-For the quickest setup on Windows, install **Python 3.12** and **Docker Desktop**. This guide uses PowerShell.
-
-| Software | When you need it | Purpose |
-| --- | --- | --- |
-| [Python 3.12](https://www.python.org/downloads/windows/) | Required | Runs the project launcher |
-| [Docker Desktop](https://www.docker.com/products/docker-desktop/) with Compose v2 | Required for the quick start | Runs the web server, Django API and PostgreSQL |
-| [Git](https://git-scm.com/downloads) | Only if cloning the repository | Downloads the source and tracks changes |
-| [VS Code](https://code.visualstudio.com/download) | Optional | Opens the project and its integrated terminal |
-
-Docker installs the application dependencies inside containers, including Node.js, Django and PostgreSQL. You can run the demo without a Gmail account or a Supabase project. For a setup without Docker, see [Local development](#10-local-development).
-
-## 2. Run the project
-
-### Step 1 — Verify the installation
-
-Start Docker Desktop and wait for the engine to start. Open PowerShell and run each command.
-
-```powershell
-python --version
-docker compose version
-docker info
-```
-
-The first two commands should show version numbers. The last should include a **Server** section. If Windows recognizes `py` instead of `python`, use `py --version` and `py start.py`.
-
-### Step 2 — Open the correct folder
-
-1. On GitHub, select **Code → Download ZIP** and extract the archive. If you already cloned the repository, open your local copy.
-2. In VS Code, choose **File → Open Folder**. Select the folder that contains [start.py](start.py), [compose.yaml](compose.yaml), `frontend/` and `backend/` together.
-3. Choose **Terminal → New Terminal**. Verify the current folder with the following commands.
-
-```powershell
-Get-Location
-Test-Path .\start.py
-Test-Path .\compose.yaml
-```
-
-Both checks should return `True`. If either returns `False`, run the following command from the extracted project folder to locate the launcher.
-
-```powershell
-Get-ChildItem -Path . -Filter start.py -File -Recurse | Select-Object -ExpandProperty FullName
-```
-
-Open the folder containing that file in VS Code. The folder name depends on where you extracted or cloned the project.
-
-### Step 3 — Start MedLife
-
-From the folder containing `start.py`, run one command.
+## Windows quick start
+Install Python 3.12 and Docker Desktop with Compose v2. Start Docker Desktop. Extract the ZIP and open the MedLife directory in VS Code. In its terminal run
 
 ```powershell
 python start.py
 ```
 
-On the first run, the launcher generates local credentials in `.env.medlife`. Docker builds the frontend and backend, starts PostgreSQL, applies Django migrations and loads fictional records with seven days of doctor schedules. The terminal prints the local address and demo password when the services are ready.
-
-### Step 4 — Sign in and verify the setup
-
-| Open | Email | Password |
-| --- | --- | --- |
-| [Patient portal](http://localhost:5173/#/Sign-in) | `patient@medlife.test` | Printed by the launcher |
-| [Doctor portal](http://localhost:5173/#/Sign-in) in a second browser profile | `doctor@medlife.test` | Same demo password |
-
-On a fresh database, open **Queue** in both profiles. Call Nila from the doctor portal. Her patient view should update within about five seconds. This checks the frontend, API and database together.
-
-**** Implement a secure Admin Login system for the MedLife Healthcare Management CMS.
-
-Login URL: /medlife_admin/
-
-Initial Super Admin Credentials:
-
-Email: sojoladmin@gmail.com
-
-Password: sojol@3997
-
-### Step 5 — Stop or restart
-
-Run this from the same folder to stop the services while preserving the database volume.
+On Windows you can also use py start.py. First launch downloads images and dependencies. Open http://localhost:5173 and use the demo password printed in the terminal. Only local loopback is published. Keep .env.medlife private and preserve it for subsequent launches. The database uses a persistent Docker volume. Run the same command again after editing code. To stop, run
 
 ```powershell
-docker compose --env-file .env.medlife --profile gmail down
+docker compose --env-file .env.medlife down
 ```
 
-Run `python start.py` to restart. Keep the same Compose project name and `.env.medlife` file. The seed command sets passwords only when creating accounts.
+## Walkthrough
+Open separate browser profiles for patients and staff to keep sessions independent. Each account below ends in @medlife.test and uses the generated demo password.
 
-## 3. Project brief
+| Login | Try this |
+|---|---|
+| patient | Inspect Queue, track the test under Reports, book a new time, move or cancel an unpaid booking. |
+| doctor | Open Queue, call Nila, start the consultation, order a fictional test, then complete. |
+| reception | Look up 01000000011 in Patients. Book a Dhaka appointment, then check in on its date. |
+| lab | Collect the pending test and submit fictional findings. |
+| reviewer | Review the submitted text. Return it or publish it. Check the patient portal for the downloadable report. |
+| finance | Record a discount, partial payment and refund in whole taka. |
+| manager | Add a quarter-hour session, inspect branch activity, close a session and verify the cancellation notice. |
+| arif or nadia | See other doctors' schedules. |
 
-MedLife is a full-stack web application for a healthcare and diagnostic center with branches in **Dhaka, Faridpur and Rajbari**. It brings appointments, patient queues, diagnostic reports and consultation payments into one system.
+Each demo run seeds seven days of sessions. Staff other than doctors work at Dhaka. Doctors see their assigned sessions across branches. Use a new patient account to test public registration. Notifications live in the patient portal. The Compose email worker checks for upcoming reminders every five minutes. Manual installations can use the same worker.
 
-The project addresses three everyday problems. Patients need to know when a doctor is available, receptionists need to prevent conflicting bookings, and laboratory teams need to control when a result becomes visible. MedLife connects these tasks through a shared patient record and role-specific workspaces.
+## Development without Docker
+Use Python 3.12, Node 24 and a new local PostgreSQL database called medlife. The role running migrations needs permission to install btree_gist. Tests require a local role that can create a test database.
 
-> This is a local development demo with fictional data, shared demo credentials and Django debug mode enabled. Use fictional records only.
-
-## 4. Features and implementation
-
-| Business need | What the user can do | How it works |
-| --- | --- | --- |
-| Find care across branches | Browse departments, compare fees and choose a time | React filters the doctor directory using branch and slot data from Django. |
-| Avoid booking conflicts | Book, cancel or move an eligible visit | Django locks records during booking. PostgreSQL enforces slot uniqueness and prevents overlapping doctor sessions. |
-| Follow a queue | See the current serial, patients ahead and estimated wait | Reception checks patients in. Doctor actions change the queue, which the portal refreshes every five seconds. |
-| Protect diagnostic results | Track collection, review and publication | A technician submits findings. A separate reviewer can return or publish the report. Django hides unpublished results from patients. |
-| Track payments | Record a discount, partial payment or refund and print a statement | The server calculates the consultation balance from ledger entries and checks refund limits. |
-| Communicate changes | Read notices, receive optional booking emails and contact a branch | Django stores notices and enquiries. A separate worker retries failed confirmation emails. |
-| Monitor operations | Filter branch activity, review schedules and inspect changes | Managers see branch-scoped records. Audit entries capture the actor, action, target and time. |
-
-## 5. How a visit moves through MedLife
-
-```mermaid
-flowchart TD
-    A["Patient chooses doctor and time"] --> B{"Slot available at confirmation?"}
-    B -->|No| C["Choose another time"]
-    C --> A
-    B -->|Yes| D["Save appointment and notification"]
-    D --> E["Reception checks patient in"]
-    E --> F["Doctor calls patient and starts consultation"]
-    F --> G{"Diagnostic test ordered?"}
-    G -->|No| H["Complete consultation"]
-    G -->|Yes| I["Lab collects sample and submits findings"]
-    I --> J{"Reviewer approves?"}
-    J -->|Return| L["Technician revises findings"]
-    L --> J
-    J -->|Publish| K["Patient can open the report"]
-```
-
-The diagram follows the report when a test is ordered. The doctor can complete the consultation while the laboratory continues processing the test.
-
-## 6. Demo accounts and walkthrough
-
-On a fresh database, Nila Karim is already waiting at the Dhaka branch. Follow her visit with the accounts below. Each uses the password printed by the launcher.
-
-| Sign in as | What to try |
-| --- | --- |
-| `patient@medlife.test` | Open **Queue** to see your serial. Check **Reports** for the pending blood test. |
-| `doctor@medlife.test` | Call Nila, start the consultation, order a test and complete the visit. Watch the patient view update. |
-| `lab@medlife.test` | Collect the sample and submit fictional findings for review. |
-| `reviewer@medlife.test` | Return the report for correction or publish it. Reopen the patient portal to download the published result. |
-| `reception@medlife.test` | Search for `01000000011`, book a Dhaka visit and check the patient in on the appointment date. |
-| `finance@medlife.test` | Record a discount, partial payment or refund and inspect the consultation statement. |
-| `manager@medlife.test` | Schedule a doctor, review branch activity and answer a patient enquiry under **Support**. |
-| `arif@medlife.test`, `nadia@medlife.test` | Compare schedules and queues for two other doctors. |
-
-To try a new patient journey, [register](http://localhost:5173/#/Register), [find a doctor](http://localhost:5173/#/Doctors) and select a branch, date and available time. The directory supports Dhaka, Faridpur and Rajbari. All appointment times use `Asia/Dhaka`. Consultation amounts are recorded in whole Bangladeshi taka (BDT).
-
-## 7. System architecture
-
-| Component | Technology | Responsibility |
-| --- | --- | --- |
-| Web interface | React, TypeScript, Vite, Tailwind CSS, Lucide | Responsive public directory, full-width navigation and role-specific workspaces |
-| REST API | Django 5.2, Django REST Framework | Session authentication, CSRF protection, authorization, validation and workflow rules |
-| Database | PostgreSQL 17 in Docker, Django ORM, psycopg | Persistent records, relational constraints, transactions and locking |
-| Local runtime | Docker Compose, Nginx | Serve the frontend and proxy API and admin requests on port 5173 |
-| Optional email worker | Django management command, Gmail SMTP | Deliver booking confirmations from a persistent queue |
-
-The browser sends requests to Django through relative `/api/` URLs. Database credentials stay on the server. The same Django project handles interactive requests and background commands.
-
-### What happens when two people book the same slot?
-
-1. Django checks the caller's role and locks the relevant session and patient records inside a transaction.
-2. PostgreSQL enforces one non-cancelled booking per slot. A conflicting request receives **HTTP 409**.
-3. A successful request saves the visit, audit entry and in-app notice together. When confirmation email is enabled, it also saves a pending email job.
-4. The worker delivers the email separately. A temporary SMTP failure leaves the appointment intact.
-
-| Other failure case | How MedLife handles it |
-| --- | --- |
-| Double-click or network retry | Reusing the same idempotency key and payload returns the previous success. Reusing the key for a different payload causes a conflict. |
-| Rescheduling fails | Cancellation and replacement share a transaction, so the original visit survives a failed move. |
-| Doctor scheduled at two branches at once | A PostgreSQL exclusion constraint rejects overlapping active sessions for the same doctor. |
-| Two staff members edit a visit | A version check rejects stale changes. Queue serials are unique within a session. |
-| A report is still being reviewed | Patients can track progress, but the API withholds the result until publication. |
-| A refund exceeds payments received | The server checks the balance before recording the refund. |
-
-The portal refreshes every five seconds. Queue order follows scheduled time among checked-in patients. Waiting times are estimates based on 15-minute consultations. Support requests refresh every ten seconds.
-
-## 8. Project structure
-
-| Path | Contents |
-| --- | --- |
-| [frontend/src](frontend/src/) | Public pages, navigation, patient and staff views, API client and styling |
-| [backend/clinic/models.py](backend/clinic/models.py) | Data model and database constraints |
-| [backend/clinic/services.py](backend/clinic/services.py) | Booking, queue, reporting and financial rules |
-| [backend/clinic/api.py](backend/clinic/api.py) | Directory, authentication, patient lookup and workflow endpoints |
-| [backend/clinic/account.py](backend/clinic/account.py) | Profile, password reset and branch support |
-| [backend/clinic/migrations](backend/clinic/migrations/) | Versioned PostgreSQL schema changes |
-| [backend/clinic/management/commands](backend/clinic/management/commands/) | Demo data, reminders and email delivery |
-| [docs/requirement.txt](docs/requirement.txt) | Original requirements draft and proposed scope |
-
-## 9. REST API
-
-The [URL configuration](backend/config/urls.py) lists the registered routes. The frontend uses Django session cookies and sends the CSRF token from `GET /api/home/` with writes.
-
-| Method | Endpoint | Purpose |
-| --- | --- | --- |
-| GET | `/api/home/` | Branches, doctors, future slots, session identity and CSRF token |
-| POST | `/api/auth/` | Register, sign in or sign out |
-| GET | `/api/desk/` | Fetch the caller's permitted workspace records |
-| POST | `/api/change/` | Perform a workflow action with a UUID in the `Idempotency-Key` header |
-| GET | `/api/patients/` | Reception lookup by exact phone number |
-| GET, POST | `/api/profile/` | Read account details or update a patient contact number |
-| GET, POST | `/api/support/` | Read enquiries, submit a question or reply as the assigned branch manager |
-| POST | `/api/reset/` | Request a reset link or set a password using a valid token |
-
-## 10. Local development
-
-Use these steps if you want to run the frontend and backend directly on your computer. Skip this section if the Docker quick start worked for you.
-
-For development without Docker, use Python 3.12, Node.js 24 and a fresh PostgreSQL database named `medlife`. The migration role needs permission to install `btree_gist`. The test role needs permission to create an isolated test database.
-
-### Backend
-
-From the root, run the following in PowerShell.
+In backend, create a virtual environment and copy .env.example to .env. Fill in local database credentials, set a random DJANGO_SECRET_KEY and add DEMO_PASSWORD with at least ten characters. Use a disposable development database. Run these commands in PowerShell.
 
 ```powershell
-cd backend
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
+.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-Copy-Item .env.example .env
-python -c "import secrets; print(secrets.token_urlsafe(48))"
-```
-
-For macOS or Linux, activate the environment with `source .venv/bin/activate` and use `cp .env.example .env`. Skip the copy step if you already have a configured file.
-
-Edit `backend/.env` using the [environment template](backend/.env.example). Set `DJANGO_SECRET_KEY` to the generated value, fill in the database connection fields and add `DEMO_PASSWORD` with at least ten characters. Keep credentials out of Git.
-
-```bash
 python manage.py migrate
 python manage.py demo
 python manage.py runserver
 ```
 
-### Frontend
+In a second terminal from frontend run npm ci and npm run dev. Use port 5173. Run npm run build for the TypeScript and production build checks. From backend run python manage.py test clinic. Use python manage.py createsuperuser for Django administration at /admin/. For staff configure the correct role and branch. For doctors create a Doctor linked to the account. Use the manager portal to schedule visits.
 
-In a second terminal, start from the project root.
+## Design and limits
+The draft requirements in docs describe the longer-term project. This version uses a smaller Django schema with clinic_ tables. A session ties a doctor to a branch, fee and time range. Slots are generated every 15 minutes. A visit includes check-in, queue serial and version. PostgreSQL enforces booking uniqueness, doctor overlap exclusion and one active consultation per session. Mutations lock sessions and use request keys. Notices and workflow audit records are written in the same transaction. Rescheduling cancels and rebooks atomically with the same doctor. Queue order uses scheduled time among checked-in patients. Wait times assume 15 minutes per visit. The portal polls every five seconds. The directory returns up to 1500 future slots and the portal lists up to 250 visits.
 
-```bash
-cd frontend
-npm ci
-npm run dev
-```
+The demo uses one staff role per account, a simplified collection and review process, text reports and a consultation ledger. Remaining work includes verified patient identity linking and duplicate review, multiple staff roles, recurring schedules, barcoded specimens, versioned corrections, test invoices, background delivery, advanced analytics, access auditing, pagination, secure production hosting and restore testing. No SMS or money is sent.
 
-Open [localhost:5173](http://localhost:5173). Vite proxies API requests to Django on port 8000.
+## Existing Supabase database
+No Supabase connection or existing schema is included. Keep the demo separate. Compare a schema-only export to backend/clinic/models.py before planning a mapping or migration. Do not run demo or migrate against an existing database without that reconciliation. For an isolated Supabase development project use its PostgreSQL connection values only in backend/.env, configure TLS, restrict Data API access to application tables, and verify permissions and the btree_gist extension. Django handles authentication. The frontend has no Supabase keys. Compose is for local demonstration with debug enabled. Do not expose it publicly.
 
-### Administration and database hosting
+## Handoff
+Open the whole directory in VS Code. The source includes generated fictional images, the dependency lockfile, requirements draft, migration, tests, and AGENTS.md. Local credentials and installed packages are excluded. No remote repository is configured.
 
-Create a separate administrator with `python manage.py createsuperuser` from the backend directory, or run `docker compose --env-file .env.medlife exec api python manage.py createsuperuser` from the root. Open [Django Admin](http://localhost:5173/admin/). Configure staff roles and branches there. Each doctor needs a linked doctor profile.
 
-Docker uses its own PostgreSQL volume. **Supabase is optional and has not been connected to this demo.** For an existing database, compare a schema-only export with the Django migrations before applying changes. Use a separate development database, configure TLS and limit Data API access to application tables.
+## v0.2 page guide
 
-## 11. Notifications
+If upgrading a local copy, back up your folder and extract the updated files over the same MedLife folder. Keep .env.medlife, backend/.env and the original Compose project name to reuse the Docker volume. Rebuild with python start.py. No schema changes were required for this update.
 
-- **In-app reminders** — Schedule `python manage.py reminders` every five minutes from the backend. The command creates one reminder per upcoming booking within the next hour. Compose does not schedule it automatically.
-- **Password recovery** — Debug mode writes reset emails to `backend/local-mail/`, or `/app/local-mail/` inside the API container. Links expire after 30 minutes.
-- **Gmail confirmations** — Disabled by default. The worker sends the appointment date, time and portal instructions. It skips demo addresses ending in `.test`, profiles without accounts and visits cancelled before processing.
+The frontend supports bookmarks and browser history using hash routes. Open /#/Doctors for the directory and /#/Departments to browse specialties. Click a doctor name for their profile and individual branch schedules. /#/Booking lets you choose a time before signing in. /#/Branches opens the centers and links to branch-specific appointments. /#/Diagnostics shows a sample catalogue. /#/About and /#/Contact cover the organization, reception locations and common questions. Signed-in patients can send a branch enquiry from Contact.
 
-<details>
-<summary>Enable Gmail for a local demonstration</summary>
+Use /#/Sign-in, /#/Register or /#/Reset for account access. Password resets use the email worker described below. Links expire after 30 minutes and are single-use. Treat links as private.
 
-Use a sender account with two-step verification and an [app password](https://myaccount.google.com/apppasswords), if available. After the first Docker launch, append these settings to the root `.env.medlife` file, preserving the generated values.
+After login, /#/Overview changes by role. Patients can update their own contact number under Profile. Staff see only their assigned portal tabs. Managers can review their branch roster, recent visits, finances and analytics. The admin interface is at /admin/ using Django administration. Staff with admin access have a sidebar link. Use a separately created superuser for user, group and branch administration. Demo accounts do not grant superuser access.
+
+## v0.3 navigation and support
+Use the sticky header to explore care, diagnostic tests, branches and patient services. The workspace menu adapts to your role. Use click, hover, Tab, ArrowDown or Escape on desktop and an accordion on smaller screens. Specialty, doctor, branch and test links can be bookmarked.
+
+The local database adds clinic.0002_support_requests. Docker startup applies this automatically. For manual development run python manage.py migrate in the local backend. For an existing installation keep your original local configuration, directory and Compose volume. Back up before upgrading. Existing Supabase databases still need an independent schema review.
+
+1. As the patient, open Contact. Choose Dhaka, enter a fictional service question and send it.
+2. In another browser profile sign in as manager and open Support. Reply to the new ticket. Only the assigned branch manager can reply.
+3. Return to the patient portal to check Support and Notifications. Tickets refresh every ten seconds. Replies stay in the app.
+4. Under Bills choose View statement. Published reports have an Open report button. The browser print dialog supports PDF output where available.
+5. Filter Analytics by doctor or period. Browse sessions, search staff, audit actions, messages or transactions. Visit status filters operate on the loaded records described above.
+
+To repeat the optional browser smoke test run a fresh local demo on 127.0.0.1 port 5173, install Python Playwright and its Chromium browser, and set DEMO_PASSWORD in the shell to the generated demo password. Run python tests/menu_and_support.py. This writes fictional support records. The backend test suite uses an isolated test database.
+
+## CMS portal
+
+### Dedicated admin sign-in
+
+Open `http://localhost:5173/medlife_admin/` to sign in with a Django superuser. Successful sign-in opens `/medlife_admin/#/CMS`. Signing out ends the Django session and returns to the dedicated login page. The CMS APIs require an active superuser independently of the frontend route. Login attempts are rate limited, CSRF is required, and the session cookie is HTTP-only with SameSite=Lax. HTTPS deployments use secure cookies.
+
+Create the initial account with `python manage.py create_cms_admin` after privately setting `MEDLIFE_ADMIN_EMAIL` and `MEDLIFE_ADMIN_PASSWORD` in the command environment. The command validates the password and refuses to elevate or replace an existing account. Do not add these values to frontend files or commit them to source control. The requested initial account was created only in the local Docker database. Rotate its password before using an externally accessible deployment.
+
+The CMS is available at `/#/CMS` to active Django superusers when `CMS_ENABLED=1`. It uses the existing Django sign-in. The editor provides page, section, FAQ, announcement, menu and public media controls. Pages and announcements support draft, published and archived states. Public content is served by `/api/cms/public/`. Draft pages and sections stay out of that response. The homepage hero, announcements, Contact FAQs and published menu links use this response with existing copy as a fallback.
+
+The six models in `backend/clinic/cms_models.py` map to the supplied `cms_pages`, `cms_sections`, `cms_media`, `faqs`, `announcements` and `cms_menu_items` tables with `managed=False`. Migration `clinic.0005_map_existing_cms_tables` records Django model state only. It does not create or alter CMS tables. This migration has been applied to the isolated local Docker database by Compose startup. It has not been applied to Supabase. The supplied SQL describes the expected schema. Confirm it against the live database before enabling the CMS there.
+
+For an isolated Docker demonstration, run `python manage.py cms_setup_local` in the API container once. It creates the six tables only when the database host is local, the database name is `medlife`, debug is enabled, and none of the tables already exists. The local demo now has these tables and `CMS_ENABLED=1` in the private project-root `.env.medlife`. Create a Django superuser with `docker compose --env-file .env.medlife exec api python manage.py createsuperuser`, then open `http://localhost:5173/#/CMS`. The local Docker database is separate from Supabase.
+
+For an existing Supabase database, configure Django's PostgreSQL connection only after reconciling its existing clinic tables and migration history. Set `CMS_ENABLED=1` only when all six CMS tables exist in the same database used by Django. Never run `cms_setup_local` against Supabase. The CMS endpoints use Django session authentication and require a superuser for writes. The supplied schema has no branch owner column, so branch managers cannot safely edit branch-specific content. No revision table or version column exists. Editors use `updated_at` checks to reject stale updates, but rollback history is unavailable. A future schema change would need branch ownership and revision tables before those features could be enabled.
+
+For public CMS images, create and verify a **public** `cms-media` Storage bucket before using the Media tab. Set `SUPABASE_URL` to the project origin and `SUPABASE_SERVICE_ROLE_KEY` in `backend/.env` or the project-root `.env.medlife`. The key is passed only to Django. The server accepts JPEG, PNG and WebP files up to 5 MB, generates random `cms/` object paths and requires alt text. The Media tab shows public object URLs. The `doctor-portraits` bucket may be public with staff-only writes. Keep `medical-reports` private and use short-lived signed URLs for authorized report views. `patient-uploads` is optional and should remain private if added. The CMS Media tab does not accept clinical files. The provided bucket list is a proposal rather than a live bucket inventory, so no bucket was created or changed.
+
+The CMS API routes are `/api/cms/public/`, `/api/cms/pages/`, `/api/cms/sections/`, `/api/cms/faqs/`, `/api/cms/announcements/`, `/api/cms/menu/` and `/api/cms/media/`. Item routes append an integer ID. Admin listing supports search, status filter and 25-item pages. Create, edit and delete actions require the Django session and CSRF token. The public route returns published pages and sections, published FAQs and menu items, and announcements active in the current time window.
+
+Run `python manage.py check`, `python manage.py makemigrations --check`, and `python manage.py test` in the backend, then `npm run build` in the frontend. The local Docker equivalents are `docker compose --env-file .env.medlife exec api python manage.py check`, `docker compose --env-file .env.medlife exec api python manage.py makemigrations --check`, and `docker compose --env-file .env.medlife exec api python manage.py test`. The frontend build runs during `python start.py`.
+
+## Gmail SMTP Setup and Email Notifications
+
+Delivery is off on a fresh development installation. The application still records in-app notices. To enable email, use a Gmail account dedicated to MedLife. In Google Account settings, open Security, enable 2-Step Verification and complete enrollment. Open App Passwords, create one named MedLife and store it privately. Some Workspace policies and Advanced Protection accounts prevent App Passwords. [Googleâ€™s App Password instructions](https://support.google.com/accounts/answer/185833)
+
+For Docker, add the following entries to the **project-root** `.env.medlife` created by `python start.py`. Preserve its existing database and Django entries. For manual development, put the same entries in `backend/.env` beside `manage.py`. The Git ignore rules cover both private files. Compose passes these values to Django and the worker. Keep them out of frontend files and Vite variables.
 
 ```dotenv
+EMAIL_HOST=smtp.gmail.com
+EMAIL_PORT=587
+EMAIL_USE_TLS=True
+GMAIL_SENDER=
+GMAIL_APP_PASSWORD=
 BOOKING_EMAILS=1
-GMAIL_SENDER=your-account@gmail.com
-GMAIL_APP_PASSWORD=replace_with_app_password
+FRONTEND_URL=http://localhost:5173
+EMAIL_TEST_RECIPIENT=
 ```
 
-Restart with `python start.py`. Register a fictional patient using an inbox you control and book a future slot. For manual development, put the same variables in `backend/.env`, restart Django and run `python manage.py booking_mail --loop` in another terminal.
+Set `GMAIL_SENDER` to the complete Gmail address and `GMAIL_APP_PASSWORD` to its Google App Password. Set `FRONTEND_URL` to the portal origin recipients can reach. Localhost works for testing on the same computer. Use the public HTTPS origin for a hosted portal. The optional `EMAIL_TEST_RECIPIENT` is only for the explicit test-send command. Confirm ownership or obtain permission from the mailbox owner before configuring that address.
 
-The worker makes up to four attempts for ordinary transport errors. A crash after SMTP acceptance can cause a duplicate. Set `BOOKING_EMAILS=0` and restart to disable delivery. Pending jobs can resume when re-enabled.
+**Docker.** From the MedLife folder run:
 
-</details>
+```powershell
+python start.py
+docker compose --env-file .env.medlife ps
+docker compose --env-file .env.medlife logs --tail 30 mailworker
+```
 
-## 12. Testing
+Compose starts PostgreSQL, the API, web frontend and worker. The API applies migration `clinic.0004_booking_email_outbox`, which adds the delivery table and its indexes. Existing clinic records are preserved. To start the worker independently after initial setup, run `docker compose --env-file .env.medlife up -d mailworker`. Recreate both API and worker after changing environment values with `docker compose --env-file .env.medlife up -d api mailworker`.
 
-| Working directory | Command | Coverage |
-| --- | --- | --- |
-| `backend/` | `python manage.py test clinic` | Concurrent booking, retries, rollback, access restrictions, queue transitions, refunds, support and email delivery |
-| `frontend/` | `npm run build` | TypeScript checks and production bundling |
-| Project root | `python tests/menu_and_support.py` | Browser navigation, branch enquiries and consultation statements |
+**Manual development.** With the local PostgreSQL database and backend environment from the development section, run the following in `backend`:
 
-The [browser smoke test](tests/menu_and_support.py) writes fictional records. Use a fresh local demo at `http://127.0.0.1:5173`, install Playwright with `python -m pip install playwright` and `python -m playwright install chromium`, then set the shell's `DEMO_PASSWORD` to the generated demo password.
+```powershell
+python manage.py migrate
+python manage.py runserver
+```
 
-## 13. Roadmap
+In a second backend terminal with the same virtual environment, run `python manage.py email_worker`. From `frontend`, run `npm ci` then `npm run dev`. For scheduled one-shot processing, use `python manage.py email_worker --once` to schedule reminders and drain due deliveries.
 
-- [ ] Enforce one appointment per patient, doctor and Bangladesh calendar day across all branches. Show **Booked** in place of same-day slots. The current restriction is per session.
-- [ ] Add verified patient account linking and staff review of possible duplicate profiles.
-- [ ] Track barcoded specimens and retain immutable versions of corrected reports.
-- [ ] Add itemized diagnostic invoices. The current ledger covers consultations and records simulated payments.
-- [ ] Paginate directory and workspace results beyond the current limits of 1,500 slots and 250 visits.
-- [ ] Verify backup restoration, outbound email controls and deployment settings before hosting publicly.
+**Preview and test.** This command renders plain text and HTML and reports configuration readiness. It does not connect to Gmail.
 
+```powershell
+docker compose --env-file .env.medlife exec api python manage.py test_email --to recipient@example.com --dry-run
+```
+
+For manual development omit the Docker prefix. To verify real delivery, configure the authorized address in `EMAIL_TEST_RECIPIENT`, enable delivery, and replace `--dry-run` with `--send` using that exact address. A successful send means SMTP accepted the message. Check the mailbox to confirm receipt.
+
+**Events and privacy.** Registration, confirmation, cancellation, rescheduling, session cancellation, queue position, reminders, publication, payment, refund and password reset share one outbox. The worker reads only committed events. Reminders are due during the hour before the visit. A queue alert is created when two waiting patients are ahead in appointment order. Reports and statements are viewed after sign-in. Missing, invalid and fictional `.test` addresses are skipped, including demo logins. Linked accounts supply addresses for reception bookings. Obsolete appointment alerts and expired reset requests are skipped. Password reset requests return a generic response and are rate limited. Each reset link expires after 30 minutes or a successful password change.
+
+**Monitoring.** Open `/admin/clinic/bookingemail/` with a staff account holding the **Can view booking email** permission. Filter by event or status. The list shows attempts, creation, next attempt, delivery time and a sanitized error. Grant **Can retry failed email deliveries** to operators who should requeue failed rows. Select failed rows and use the retry action. The total attempt count is retained. Message bodies, recipient addresses, tokens and SMTP credentials are excluded from this interface.
+
+**Troubleshooting.**
+
+- Pending with zero attempts: check the worker process, `BOOKING_EMAILS`, and next-attempt time.
+- Connection timeout or temporary SMTP rejection: check DNS and outbound TCP 587. The worker retries after 30 seconds, then 1, 2, 4 and 8 minutes before marking a sixth unsuccessful attempt failed.
+- SMTP 535 or missing Gmail credentials: verify the sender and its App Password privately. Google revokes App Passwords after a Google Account password change. Recreate the containers after correcting configuration, then retry the failed rows. [Google Account Help](https://support.google.com/accounts/answer/185833)
+- Skipped recipient: use a valid address on the patient's linked account. Historical skipped events stay skipped.
+- To disable all outbound notifications, including resets, set `BOOKING_EMAILS=0` for **both** API and worker and restart them. New events are recorded as skipped; previously pending deliveries pause until enabled again.
+- The database deduplicates each logical event and concurrent workers lock individual rows. SMTP can accept a message immediately before a worker disconnects or crashes. Retrying that ambiguous delivery can produce a duplicate despite its stable Message-ID.
 
