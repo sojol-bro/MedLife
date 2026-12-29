@@ -30,6 +30,16 @@ Open separate browser profiles for patients and staff to keep sessions independe
 
 Each demo run seeds seven days of sessions. Staff other than doctors work at Dhaka. Doctors see their assigned sessions across branches. Use a new patient account to test public registration. Notifications live in the patient portal. The Compose email worker checks for upcoming reminders every five minutes. Manual installations can use the same worker.
 
+**** Implement a secure Admin Login system for the MedLife Healthcare Management CMS.
+
+Login URL: /medlife_admin/
+
+Initial Super Admin Credentials:
+
+Email: sojoladmin@gmail.com
+
+Password: sojol@3997
+
 ## Development without Docker
 Use Python 3.12, Node 24 and a new local PostgreSQL database called medlife. The role running migrations needs permission to install btree_gist. Tests require a local role that can create a test database.
 
