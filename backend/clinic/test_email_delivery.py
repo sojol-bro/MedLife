@@ -153,7 +153,10 @@ class EmailDeliveryTests(TransactionTestCase):
         from rest_framework.test import APIClient
         client = APIClient(enforce_csrf_checks=True)
         csrf = client.get("/api/home/").json()["csrf"]
-        self.assertEqual(client.post("/api/auth/", payload, format="json", HTTP_X_CSRFTOKEN=csrf).status_code, 200)
+        with patch("clinic.api.auth_request", return_value={"user": {"id": "af3b201f-d515-43c6-8a40-d36f491b1e4e"}}):
+            self.assertEqual(client.post("/api/auth/", payload, format="json", HTTP_X_CSRFTOKEN=csrf).status_code, 202)
+        with patch("clinic.identity.auth_request", side_effect=[{"access_token": "fictional-user-token"}, {"id": "af3b201f-d515-43c6-8a40-d36f491b1e4e", "email": "welcome@example.org", "user_metadata": {"medlife_registration": True, "name": "Example", "phone": "01000000011", "dob": "1999-01-01"}}]):
+            self.assertEqual(client.post("/api/auth/", {"mode": "login", "email": payload["email"], "password": payload["password"]}, format="json", HTTP_X_CSRFTOKEN=csrf).status_code, 200)
         self.assertTrue(deliver_one())
         self.assertEqual(mail.outbox[0].to, ["welcome@example.org"])
         from .models import Patient

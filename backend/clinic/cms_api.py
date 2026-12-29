@@ -16,6 +16,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from .cms_models import CmsPage, CmsSection, CmsMedia, Faq, Announcement, CmsMenuItem
 from .services import record
+from .supabase_gateway import server_headers, SupabaseUnavailable
 
 
 class Conflict(APIException):
@@ -118,8 +119,10 @@ KINDS = {
 }
 
 
-def editor(user):
-    if not user.is_authenticated or not user.is_active or not user.is_superuser:
+def editor(request):
+    from .identity import verified_session
+    user = request.user
+    if not user.is_authenticated or not user.is_active or not user.is_superuser or not verified_session(request):
         raise PermissionDenied("CMS access requires an administrator account.")
 
 
@@ -148,7 +151,7 @@ def public(request):
 
 @api_view(["GET", "POST", "PUT", "DELETE"])
 def content(request, kind, pk=None):
-    editor(request.user)
+    editor(request)
     enabled()
     if kind not in KINDS:
         raise ValidationError({"detail": "Unknown content type."})
@@ -198,12 +201,9 @@ def content(request, kind, pk=None):
 
 
 def storage_request(path, method="GET", data=None, mime=None):
-    if not settings.SUPABASE_URL or not settings.SUPABASE_SERVICE_ROLE_KEY:
-        raise APIException("Supabase Storage is not configured.")
-    headers = {
-        "Authorization": "Bearer " + settings.SUPABASE_SERVICE_ROLE_KEY,
-        "apikey": settings.SUPABASE_SERVICE_ROLE_KEY,
-    }
+    if not settings.SUPABASE_URL:
+        raise SupabaseUnavailable("Supabase Storage is not configured.")
+    headers = server_headers()
     if mime:
         headers["Content-Type"] = mime
     request = Request(settings.SUPABASE_URL + "/storage/v1/" + path,
@@ -217,7 +217,7 @@ def storage_request(path, method="GET", data=None, mime=None):
 
 @api_view(["GET", "POST", "DELETE"])
 def media(request, pk=None):
-    editor(request.user)
+    editor(request)
     enabled()
     if request.method == "GET":
         q = request.query_params.get("q", "")[:100]

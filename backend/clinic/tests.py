@@ -169,7 +169,7 @@ class Operations(TransactionTestCase):
         self.assertEqual({x["role"] for x in staff}, {"manager", "doctor"})
 
     @override_settings(
-        BOOKING_EMAILS=True, EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+        DEBUG=True, BOOKING_EMAILS=True, EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
     def test_reset_link_single_use(self):
         from django.core import mail
         from urllib.parse import urlsplit, parse_qsl

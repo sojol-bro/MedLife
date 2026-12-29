@@ -53,6 +53,7 @@ def visible(u):
 @transaction.atomic
 def schedule(doctor, branch, start, count, fee):
     check(1 <= count <= 32 and 0 <= fee <= 100000)
+    check(doctor.is_active, "This doctor is inactive.")
     s = Session.objects.create(
         doctor=doctor,
         branch=branch,
@@ -104,6 +105,11 @@ def book(u, d, old=None):
     sessions = lock_sessions([slot.session_id] + ([old.session_id] if old else []))
     s = sessions[slot.session_id]
     require(u.role == "patient" or s.branch_id == u.branch_id)
+    if s.doctor.supabase_id:
+        from .directory_api import assignment, mapped_branch, one
+        remote = one("doctors", s.doctor.supabase_id)
+        assigned = assignment(s.doctor.supabase_id, mapped_branch(s.branch.name))
+        check(remote["is_active"] and assigned["is_active"], "This doctor is no longer available at this branch.")
     if s.cancelled or slot.start <= tz.now():
         raise Conflict()
     if old:
@@ -187,12 +193,21 @@ def change(u, d):
             and not start.microsecond,
             "Choose a future quarter hour.",
         )
+        doctor = Doctor.objects.get(pk=int(d["doctor"]))
+        fee = int(d["fee"])
+        if doctor.supabase_id:
+            from .directory_api import assignment, mapped_branch, one
+            remote = one("doctors", doctor.supabase_id)
+            assigned = assignment(doctor.supabase_id, mapped_branch(u.branch.name))
+            check(remote["is_active"] and assigned["is_active"], "This doctor is no longer available at this branch.")
+            fee = int(assigned["consultation_fee"])
+            DirectoryAssignment.objects.update_or_create(doctor=doctor, branch=u.branch, defaults={"fee": fee, "is_active": True})
         s = schedule(
-            Doctor.objects.get(pk=int(d["doctor"])),
+            doctor,
             u.branch,
             start,
             int(d["count"]),
-            int(d["fee"]),
+            fee,
         )
         record(u, a, s, u.branch)
         return

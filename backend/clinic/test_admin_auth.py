@@ -7,11 +7,11 @@ from rest_framework.test import APIClient
 from .models import User
 
 
-@override_settings(CMS_ENABLED=True)
+@override_settings(CMS_ENABLED=True, DEBUG=True)
 class AdminAuthTests(TestCase):
     def setUp(self):
-        self.admin = User.objects.create_superuser("cms@example.org", "cms@example.org", "StrongDemoPass!234")
-        self.patient = User.objects.create_user("patient@example.org", "patient@example.org", "StrongDemoPass!234")
+        self.admin = User.objects.create_superuser("cms@medlife.test", "cms@medlife.test", "StrongDemoPass!234")
+        self.patient = User.objects.create_user("patient@medlife.test", "patient@medlife.test", "StrongDemoPass!234")
         self.client = APIClient(enforce_csrf_checks=True)
 
     def csrf(self):
@@ -42,10 +42,10 @@ class AdminAuthTests(TestCase):
             "password": "StrongDemoPass!234"}, format="json").status_code, 403)
 
     def test_command_creates_only_new_superuser(self):
-        with patch.dict("os.environ", {"MEDLIFE_ADMIN_EMAIL": "newcms@example.org",
+        with patch.dict("os.environ", {"MEDLIFE_ADMIN_EMAIL": "newcms@medlife.test",
                                      "MEDLIFE_ADMIN_PASSWORD": "AnotherStrongPass!234"}):
             call_command("create_cms_admin", stdout=StringIO())
-            user = User.objects.get(email="newcms@example.org")
+            user = User.objects.get(email="newcms@medlife.test")
             self.assertTrue(user.is_superuser and user.is_staff)
             self.assertTrue(user.check_password("AnotherStrongPass!234"))
             with self.assertRaises(CommandError):

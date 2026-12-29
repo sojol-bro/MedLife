@@ -26,6 +26,7 @@ export const tabs: Record<string, string[]> = {
   doctor: ["Appointments", "Queue", "Sessions", "Reports"],
   manager: [
     "Staff",
+    "CMS",
     "Support",
     "Sessions",
     "Appointments",

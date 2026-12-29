@@ -19,6 +19,7 @@ class Branch(m.Model):
 
 class User(AbstractUser):
     email = m.EmailField(unique=True)
+    supabase_id = m.UUIDField(unique=True, null=True, blank=True)
     branch = link(Branch, null=True, blank=True)
     role = m.CharField(
         max_length=20,
@@ -42,12 +43,24 @@ class Patient(m.Model):
 
 class Doctor(m.Model):
     account = m.OneToOneField(User, on_delete=m.PROTECT)
+    supabase_id = m.BigIntegerField(unique=True, null=True, blank=True)
+    is_active = m.BooleanField(default=True)
     name = m.CharField(max_length=90)
     specialty = m.CharField(max_length=80)
     portrait = m.PositiveSmallIntegerField(default=0)
 
     def __str__(self):
         return self.name
+
+
+class DirectoryAssignment(m.Model):
+    doctor = link(Doctor)
+    branch = link(Branch)
+    fee = m.PositiveIntegerField(default=0)
+    is_active = m.BooleanField(default=True)
+
+    class Meta:
+        unique_together = [("doctor", "branch")]
 
 
 class Session(m.Model):

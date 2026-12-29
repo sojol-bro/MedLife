@@ -59,7 +59,7 @@ function groups({ user, doctors, branches, cms }: Home): Group[] {
   ]);
   const staff = user && user.role !== "patient";
   const workspace: Item[] = user
-    ? [...tabs[user.role].map((t): Item => [t, t]), ...(user.cms ? [["CMS", "Content management"] as Item] : [])]
+    ? [...tabs[user.role].map((t): Item => [t, t]), ...(user.cms && user.role !== "manager" ? [["CMS", "Content management"] as Item] : [])]
     : [
         ["Appointments", "My appointments"],
         ["Queue", "Live queue"],

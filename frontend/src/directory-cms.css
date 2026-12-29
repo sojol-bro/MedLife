@@ -1,0 +1,20 @@
+.directoryCmsHeader { align-items:flex-start; gap:1rem; }
+.directoryCmsHeader p { color:#55777a; margin:.4rem 0 0; }
+.directoryTabs { display:flex; gap:.5rem; margin:1.5rem 0 1rem; border-bottom:1px solid #bfd8d5; }
+.directoryTabs button { padding:.8rem 1.2rem; color:#31595e; border-bottom:3px solid transparent; font-weight:700; }
+.directoryTabs button.active { color:#087e83; border-color:#087e83; }
+.directoryNote { color:#385e63; background:#eaf5f4; border-radius:.6rem; padding:.8rem 1rem; }
+.directoryGrid { display:grid; grid-template-columns:minmax(0,1fr) minmax(310px,420px); gap:1.3rem; align-items:start; }
+.directoryGrid .box { min-width:0; }
+.directoryGrid h2 { margin-top:0; }
+.directoryGrid label,.directoryForm { display:grid; gap:.4rem; }
+.directoryGrid label { font-weight:600; }
+.directoryGrid input,.directoryGrid select,.directoryGrid textarea { width:100%; border:1px solid #bdd6d2; border-radius:.5rem; padding:.7rem; background:white; color:#103c46; }
+.directoryGrid textarea { min-height:5rem; resize:vertical; }
+.directoryForm { gap:1rem; }
+.directoryRow { border-top:1px solid #dfebea; padding:1rem 0; display:flex; justify-content:space-between; align-items:center; gap:1rem; }
+.directoryRow strong,.directoryRow small { display:block; }
+.directoryRow small { color:#607b7e; margin-top:.2rem; }
+.directoryRow .row { flex-wrap:wrap; }
+@media(max-width:850px) { .directoryGrid { grid-template-columns:1fr; } }
+@media(max-width:560px) { .directoryRow { align-items:flex-start; flex-direction:column; } .directoryTabs button { flex:1; } }

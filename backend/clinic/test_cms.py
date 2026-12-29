@@ -7,7 +7,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from unittest.mock import patch
 
 
-@override_settings(CMS_ENABLED=True)
+@override_settings(CMS_ENABLED=True, DEBUG=True)
 class CmsApiTests(TransactionTestCase):
     tables = [CmsPage, CmsSection, CmsMedia, Faq, Announcement, CmsMenuItem]
 
@@ -29,9 +29,12 @@ class CmsApiTests(TransactionTestCase):
         with connection.cursor() as cursor:
             cursor.execute("TRUNCATE TABLE cms_sections, cms_media, cms_menu_items, faqs, announcements, cms_pages RESTART IDENTITY CASCADE")
         self.client = APIClient()
-        self.admin = User.objects.create_superuser("cmsadmin", "cmsadmin@example.org", "ExamplePass!234")
+        self.admin = User.objects.create_superuser("cmsadmin", "cmsadmin@medlife.test", "ExamplePass!234")
         self.patient = User.objects.create_user("cmsvisitor", "cmsvisitor@example.org", "ExamplePass!234")
         self.client.force_authenticate(user=self.admin)
+        session = self.client.session
+        session["demo_verified"] = True
+        session.save()
 
     def test_permissions_and_publication(self):
         self.client.force_authenticate(user=self.patient)

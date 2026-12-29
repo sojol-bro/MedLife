@@ -83,7 +83,14 @@ DATABASES = {
         "PASSWORD": os.getenv("DB_PASSWORD", ""),
         "HOST": os.getenv("DB_HOST", "127.0.0.1"),
         "PORT": os.getenv("DB_PORT", "5432"),
-        "OPTIONS": {"sslmode": os.getenv("DB_SSL", "prefer")},
+        "OPTIONS": {
+            "sslmode": os.getenv("DB_SSL", "prefer"),
+            **(
+                {"options": f"-c search_path={os.environ['DB_SEARCH_PATH']}"}
+                if os.getenv("DB_SEARCH_PATH")
+                else {}
+            ),
+        },
         "DISABLE_SERVER_SIDE_CURSORS": True,
     }
 }
@@ -133,9 +140,13 @@ STATIC_URL = "static/"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-if DEBUG:
-    CSRF_TRUSTED_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"]
 FRONTEND_URL=os.getenv('FRONTEND_URL','http://localhost:5173')
+if DEBUG:
+    CSRF_TRUSTED_ORIGINS = [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        FRONTEND_URL,
+    ]
 PASSWORD_RESET_TIMEOUT=1800
 
 BOOKING_EMAILS = os.getenv("BOOKING_EMAILS", "0") == "1"
@@ -150,4 +161,7 @@ EMAIL_TIMEOUT = 12
 EMAIL_TEST_RECIPIENT = os.getenv("EMAIL_TEST_RECIPIENT", "").strip()
 CMS_ENABLED = os.getenv("CMS_ENABLED", "0") == "1"
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
+SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY", "")
+SUPABASE_SECRET_KEY = os.getenv("SUPABASE_SECRET_KEY", "")
 SUPABASE_SERVICE_ROLE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
+SUPABASE_BRANCH_MAP = os.getenv("SUPABASE_BRANCH_MAP", "")

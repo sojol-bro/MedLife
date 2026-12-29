@@ -1,4 +1,4 @@
-﻿# MedLife
+# MedLife
 A working development build of a multi-branch clinic system. React, TypeScript, Vite, Tailwind, Django REST Framework and PostgreSQL. All names, addresses, portraits and clinical examples are fictional.
 
 ## Windows quick start
@@ -30,16 +30,6 @@ Open separate browser profiles for patients and staff to keep sessions independe
 
 Each demo run seeds seven days of sessions. Staff other than doctors work at Dhaka. Doctors see their assigned sessions across branches. Use a new patient account to test public registration. Notifications live in the patient portal. The Compose email worker checks for upcoming reminders every five minutes. Manual installations can use the same worker.
 
-**** Implement a secure Admin Login system for the MedLife Healthcare Management CMS.
-
-Login URL: /medlife_admin/
-
-Initial Super Admin Credentials:
-
-Email: sojoladmin@gmail.com
-
-Password: sojol@3997
-
 ## Development without Docker
 Use Python 3.12, Node 24 and a new local PostgreSQL database called medlife. The role running migrations needs permission to install btree_gist. Tests require a local role that can create a test database.
 
@@ -61,20 +51,39 @@ The draft requirements in docs describe the longer-term project. This version us
 
 The demo uses one staff role per account, a simplified collection and review process, text reports and a consultation ledger. Remaining work includes verified patient identity linking and duplicate review, multiple staff roles, recurring schedules, barcoded specimens, versioned corrections, test invoices, background delivery, advanced analytics, access auditing, pagination, secure production hosting and restore testing. No SMS or money is sent.
 
-## Existing Supabase database
-No Supabase connection or existing schema is included. Keep the demo separate. Compare a schema-only export to backend/clinic/models.py before planning a mapping or migration. Do not run demo or migrate against an existing database without that reconciliation. For an isolated Supabase development project use its PostgreSQL connection values only in backend/.env, configure TLS, restrict Data API access to application tables, and verify permissions and the btree_gist extension. Django handles authentication. The frontend has no Supabase keys. Compose is for local demonstration with debug enabled. Do not expose it publicly.
+## Supabase identity and directory connection
+
+Appointments, patients, queues, reports, billing, Django accounts, sessions and audit records remain in **local PostgreSQL**. Supabase Auth verifies regular identities at sign-in. The manager directory CMS uses Django as a server-side proxy to Supabase PostgREST for `branches`, `departments`, `doctors`, `doctor_branches` and `staff_directory`. These systems do not share a database transaction. Do not run Django migrations or `demo` against the hosted Supabase database. The old direct-database Compose profile has been removed; an existing private `.env.supabase` file is not used by this project.
+
+For Docker, set these entries directly in the **project-root** `.env.medlife`; for manual Django development use `backend/.env`. Never put the secret or service role key in a frontend file, Vite variable, command output or Git:
+
+```dotenv
+SUPABASE_URL=https://nhqinioeuhgpnfikalir.supabase.co
+SUPABASE_PUBLISHABLE_KEY=
+SUPABASE_SECRET_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+SUPABASE_BRANCH_MAP=Dhaka:BR001,Faridpur:BR002,Rajbari:BR003
+```
+
+Fill the publishable key and **one** server key from Supabase Dashboard → Project Settings → API Keys. Prefer a modern `sb_secret_` key in `SUPABASE_SECRET_KEY`; use `SUPABASE_SERVICE_ROLE_KEY` only for a legacy JWT key. The server sends modern keys only as `apikey`. Rotate any key that has been pasted into chat. `SUPABASE_BRANCH_MAP` maps local Django branch names to the existing Supabase branch codes. The verified codes above correspond to the project's three existing branches. Restart the API after editing the private file with `python start.py`.
+
+Supabase Auth accounts do not receive MedLife staff permissions automatically. Create the Auth user in Supabase first, then deliberately link its UUID, email, role and local branch to a Django `User` account using the `link_supabase_staff` management command or Django administration. The command reads `MEDLIFE_LINK_USER_ID`, `MEDLIFE_LINK_EMAIL`, `MEDLIFE_LINK_ROLE` and `MEDLIFE_LINK_BRANCH` from its environment and refuses to change an existing account. New directory staff records are contact profiles only; they do not create Auth users or grant login roles. In `DEBUG=True`, seeded `@medlife.test` accounts can still sign in through the local Django fallback. Production sign-in requires a verified Supabase Auth identity linked to the assigned local role. Supabase patient sign-up completes the local profile only after the first verified sign-in.
+
+Managers open **Workspace → CMS**. The Doctors and Staff tabs use `GET/POST /api/cms/doctors/`, `PATCH/DELETE /api/cms/doctors/<id>/`, `GET/POST /api/cms/staff/` and `PATCH/DELETE /api/cms/staff/<id>/`. Department choices use `GET /api/cms/departments/`. Django checks the signed-in manager's role and mapped branch on every request, validates inputs, and uses CSRF-protected sessions. Doctor deletion deactivates only that branch's assignment; staff deletion sets `is_active=false`. Both can be restored. Shared doctor profile fields are protected from branch-level edits; managers can update their own branch fee. Successful doctor reads and edits mirror profiles into local Django `Doctor` rows for scheduling; their local login accounts are inactive with unusable passwords.
+
+With no server key or an invalid connection, the directory endpoints return an explicit error and the local clinic demo remains available. Hosted directory writes require a valid key and have not been live-tested in this handoff. No doctor or staff data was hard-deleted. Existing public directory rows are not bulk-imported into local clinical tables; managers' directory reads mirror doctor profiles and branch assignments locally. A hosted write and a local mirror update are separate operations; review a partial-write error before retrying. Production Supabase Auth password recovery and automatic doctor portal login linking are not yet configured. CMS site content (pages, sections, FAQs, announcements, menu and media) remains a separate administrator feature described below.
 
 ## Handoff
-Open the whole directory in VS Code. The source includes generated fictional images, the dependency lockfile, requirements draft, migration, tests, and AGENTS.md. Local credentials and installed packages are excluded. No remote repository is configured.
+Open the whole directory in VS Code. The source includes generated fictional images, the dependency lockfile, requirements draft, migrations, tests, and AGENTS.md. Local credentials and installed packages are excluded. The Git remote is `https://github.com/sojol-bro/MedLife.git`.
 
 
 ## v0.2 page guide
 
-If upgrading a local copy, back up your folder and extract the updated files over the same MedLife folder. Keep .env.medlife, backend/.env and the original Compose project name to reuse the Docker volume. Rebuild with python start.py. No schema changes were required for this update.
+If upgrading a local copy, back up your folder and extract the updated files over the same MedLife folder. Keep .env.medlife, backend/.env and the original Compose project name to reuse the Docker volume. Rebuild with python start.py. The current release applies local Django migrations for the directory mirror.
 
 The frontend supports bookmarks and browser history using hash routes. Open /#/Doctors for the directory and /#/Departments to browse specialties. Click a doctor name for their profile and individual branch schedules. /#/Booking lets you choose a time before signing in. /#/Branches opens the centers and links to branch-specific appointments. /#/Diagnostics shows a sample catalogue. /#/About and /#/Contact cover the organization, reception locations and common questions. Signed-in patients can send a branch enquiry from Contact.
 
-Use /#/Sign-in, /#/Register or /#/Reset for account access. Password resets use the email worker described below. Links expire after 30 minutes and are single-use. Treat links as private.
+Use /#/Sign-in, /#/Register or /#/Reset for account access. Local debug accounts with deliverable email addresses can use the email-worker password reset; production Supabase Auth password recovery is not yet configured. Reset links expire after 30 minutes and are single-use. Treat links as private.
 
 After login, /#/Overview changes by role. Patients can update their own contact number under Profile. Staff see only their assigned portal tabs. Managers can review their branch roster, recent visits, finances and analytics. The admin interface is at /admin/ using Django administration. Staff with admin access have a sidebar link. Use a separately created superuser for user, group and branch administration. Demo accounts do not grant superuser access.
 
@@ -95,19 +104,19 @@ To repeat the optional browser smoke test run a fresh local demo on 127.0.0.1 po
 
 ### Dedicated admin sign-in
 
-Open `http://localhost:5173/medlife_admin/` to sign in with a Django superuser. Successful sign-in opens `/medlife_admin/#/CMS`. Signing out ends the Django session and returns to the dedicated login page. The CMS APIs require an active superuser independently of the frontend route. Login attempts are rate limited, CSRF is required, and the session cookie is HTTP-only with SameSite=Lax. HTTPS deployments use secure cookies.
+Open `http://localhost:5173/medlife_admin/` to sign in with a Django superuser. The local password fallback works only in `DEBUG=True` for `@medlife.test` accounts. A production superuser must be linked to a verified Supabase Auth identity. Successful sign-in opens `/medlife_admin/#/CMS`. Signing out ends the Django session and returns to the dedicated login page. The site-content CMS APIs require an active superuser independently of the frontend route. Login attempts are rate limited, CSRF is required, and the session cookie is HTTP-only with SameSite=Lax. HTTPS deployments use secure cookies.
 
-Create the initial account with `python manage.py create_cms_admin` after privately setting `MEDLIFE_ADMIN_EMAIL` and `MEDLIFE_ADMIN_PASSWORD` in the command environment. The command validates the password and refuses to elevate or replace an existing account. Do not add these values to frontend files or commit them to source control. The requested initial account was created only in the local Docker database. Rotate its password before using an externally accessible deployment.
+For the local demo only, create an `@medlife.test` superuser with `python manage.py create_cms_admin` after privately setting `MEDLIFE_ADMIN_EMAIL` and `MEDLIFE_ADMIN_PASSWORD` in the command environment. The command refuses to run outside `DEBUG=True`, validates the password, and refuses to elevate or replace an existing account. Do not add these values to frontend files or commit them to source control.
 
-The CMS is available at `/#/CMS` to active Django superusers when `CMS_ENABLED=1`. It uses the existing Django sign-in. The editor provides page, section, FAQ, announcement, menu and public media controls. Pages and announcements support draft, published and archived states. Public content is served by `/api/cms/public/`. Draft pages and sections stay out of that response. The homepage hero, announcements, Contact FAQs and published menu links use this response with existing copy as a fallback.
+The separate site-content CMS is available at `/medlife_admin/#/CMS` to active Django superusers when `CMS_ENABLED=1`. The editor provides page, section, FAQ, announcement, menu and public media controls. Pages and announcements support draft, published and archived states. Public content is served by `/api/cms/public/`. Draft pages and sections stay out of that response. The homepage hero, announcements, Contact FAQs and published menu links use this response with existing copy as a fallback.
 
-The six models in `backend/clinic/cms_models.py` map to the supplied `cms_pages`, `cms_sections`, `cms_media`, `faqs`, `announcements` and `cms_menu_items` tables with `managed=False`. Migration `clinic.0005_map_existing_cms_tables` records Django model state only. It does not create or alter CMS tables. This migration has been applied to the isolated local Docker database by Compose startup. It has not been applied to Supabase. The supplied SQL describes the expected schema. Confirm it against the live database before enabling the CMS there.
+The six models in `backend/clinic/cms_models.py` map to local `cms_pages`, `cms_sections`, `cms_media`, `faqs`, `announcements` and `cms_menu_items` tables with `managed=False`. Migration `clinic.0005_map_existing_cms_tables` records Django model state only. It does not create or alter CMS tables. This site-content CMS remains separate from the hosted doctor and staff directory CMS.
 
-For an isolated Docker demonstration, run `python manage.py cms_setup_local` in the API container once. It creates the six tables only when the database host is local, the database name is `medlife`, debug is enabled, and none of the tables already exists. The local demo now has these tables and `CMS_ENABLED=1` in the private project-root `.env.medlife`. Create a Django superuser with `docker compose --env-file .env.medlife exec api python manage.py createsuperuser`, then open `http://localhost:5173/#/CMS`. The local Docker database is separate from Supabase.
+For an isolated Docker demonstration, run `python manage.py cms_setup_local` in the API container once. It creates the six tables only when the database host is local, the database name is `medlife`, debug is enabled, and none of the tables already exists. The local demo now has these tables and `CMS_ENABLED=1` in the private project-root `.env.medlife`. Use an `@medlife.test` local superuser for the debug-only admin sign-in.
 
-For an existing Supabase database, configure Django's PostgreSQL connection only after reconciling its existing clinic tables and migration history. Set `CMS_ENABLED=1` only when all six CMS tables exist in the same database used by Django. Never run `cms_setup_local` against Supabase. The CMS endpoints use Django session authentication and require a superuser for writes. The supplied schema has no branch owner column, so branch managers cannot safely edit branch-specific content. No revision table or version column exists. Editors use `updated_at` checks to reject stale updates, but rollback history is unavailable. A future schema change would need branch ownership and revision tables before those features could be enabled.
+Never run `cms_setup_local` against Supabase. The site-content CMS endpoints use Django session authentication and require a superuser for writes. Branch managers use the separate directory CMS instead. Site-content editors use `updated_at` checks to reject stale updates, but rollback history is unavailable.
 
-For public CMS images, create and verify a **public** `cms-media` Storage bucket before using the Media tab. Set `SUPABASE_URL` to the project origin and `SUPABASE_SERVICE_ROLE_KEY` in `backend/.env` or the project-root `.env.medlife`. The key is passed only to Django. The server accepts JPEG, PNG and WebP files up to 5 MB, generates random `cms/` object paths and requires alt text. The Media tab shows public object URLs. The `doctor-portraits` bucket may be public with staff-only writes. Keep `medical-reports` private and use short-lived signed URLs for authorized report views. `patient-uploads` is optional and should remain private if added. The CMS Media tab does not accept clinical files. The provided bucket list is a proposal rather than a live bucket inventory, so no bucket was created or changed.
+For public CMS images, create and verify a **public** `cms-media` Storage bucket before using the Media tab. Set `SUPABASE_URL` and a server key in `backend/.env` or the project-root `.env.medlife`. The key is passed only to Django. The server accepts JPEG, PNG and WebP files up to 5 MB, generates random `cms/` object paths and requires alt text. The Media tab shows public object URLs. Keep `medical-reports` private and use short-lived signed URLs for authorized report views. The CMS Media tab does not accept clinical files. No bucket was created or changed by this work.
 
 The CMS API routes are `/api/cms/public/`, `/api/cms/pages/`, `/api/cms/sections/`, `/api/cms/faqs/`, `/api/cms/announcements/`, `/api/cms/menu/` and `/api/cms/media/`. Item routes append an integer ID. Admin listing supports search, status filter and 25-item pages. Create, edit and delete actions require the Django session and CSRF token. The public route returns published pages and sections, published FAQs and menu items, and announcements active in the current time window.
 

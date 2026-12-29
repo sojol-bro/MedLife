@@ -1,11 +1,11 @@
 import hashlib, json
 from uuid import UUID
-from django.contrib.auth import login, logout, authenticate
+from django.contrib.auth import login, logout
 from django.contrib.auth.password_validation import validate_password
 from django.core.validators import validate_email
 from django.core.exceptions import ValidationError as Invalid, ObjectDoesNotExist
 from django.db import IntegrityError, DataError
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, OuterRef, Q
 from django.middleware.csrf import get_token
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.cache import never_cache
@@ -14,6 +14,8 @@ from rest_framework.throttling import AnonRateThrottle
 from rest_framework.response import Response
 from .services import *
 from django.conf import settings
+from .identity import demo_login, verified_account, mark_session
+from .supabase_gateway import auth_request
 
 
 class LoginLimit(AnonRateThrottle):
@@ -37,6 +39,10 @@ def identity(u):
 def home(request):
     slots = (
         Slot.objects.filter(session__cancelled=False, start__gt=tz.now())
+        .annotate(directory_active=Exists(DirectoryAssignment.objects.filter(
+            doctor_id=OuterRef("session__doctor_id"), branch_id=OuterRef("session__branch_id"), is_active=True,
+        )))
+        .filter(Q(session__doctor__supabase_id__isnull=True) | Q(directory_active=True))
         .exclude(
             visit__state__in=[
                 "Booked",
@@ -78,7 +84,7 @@ def home(request):
             csrf=get_token(request),
             user=identity(request.user),
             branches=Branch.objects.values(),
-            doctors=Doctor.objects.values("id", "name", "specialty", "portrait"),
+            doctors=Doctor.objects.filter(is_active=True).values("id", "name", "specialty", "portrait"),
             slots=[
                 dict(
                     id=x.pk,
@@ -115,21 +121,20 @@ def auth(request):
             with transaction.atomic():
                 details = patient_details(d)
                 validate_password(password)
-                u = User.objects.create_user(
-                    email, email, password, first_name=details["name"]
-                )
+                if settings.DEBUG and email.endswith("@medlife.test"):
+                    u = User.objects.create_user(email, email, password, first_name=details["name"])
+                else:
+                    auth_request("signup", "POST", {"email": email, "password": password, "data": {**details, "dob": details["dob"].isoformat(), "medlife_registration": True}})
+                    return Response({"detail": "Check your email, then sign in to finish registration."}, status=202)
                 Patient.objects.create(account=u, **details)
                 enqueue("registration", u.pk, account=u)
                 record(u, "Sign up", u)
         else:
-            u = authenticate(
-                request,
-                username=User.objects.filter(email=email)
-                .values_list("username", flat=True)
-                .first()
-                or email,
-                password=password,
-            )
+            u = demo_login(request, email, password)
+            if u is None:
+                if settings.DEBUG and email.endswith("@medlife.test"):
+                    return Response({"detail": "Incorrect email or password."}, status=403)
+                u = verified_account(email, password)
             check(u, "Incorrect email or password.")
     except (ValueError, IntegrityError, Invalid):
         return Response(
@@ -139,6 +144,7 @@ def auth(request):
             status=400,
         )
     login(request, u)
+    mark_session(request, u)
     return Response(identity(u))
 
 

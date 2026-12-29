@@ -24,6 +24,7 @@ import Public, { isPublic, publicPages } from "./Public";
 import MegaMenu from "./MegaMenu";
 import Recovery from "./Recovery";
 import AdminPortal from "./AdminPortal";
+import DirectoryCms from "./DirectoryCms";
 const route = () =>
   location.hash.slice(2).replace("Sign-in", "Sign in") || "Home";
 
@@ -78,6 +79,7 @@ function App() {
   const [page, show] = useState(route),
     [modal, open] = useState("");
   const [error, fail] = useState(""),
+    [authNotice, setAuthNotice] = useState(""),
     [offline, setOffline] = useState(false),
     [busy, setBusy] = useState(false);
   const [doctor, choose] = useState(0),
@@ -164,7 +166,7 @@ function App() {
   }, []);
   useEffect(() => {
     document.title = page + " · MedLife";
-    if (page === "CMS") { location.replace("/medlife_admin/#/CMS"); return; }
+    if (page === "CMS" && user?.role !== "manager" && user?.cms) { location.replace("/medlife_admin/#/CMS"); return; }
     if (!home.csrf || isPublic(page) || page === "Reset") return;
     if (authPage) {
       if (
@@ -184,7 +186,7 @@ function App() {
       go("Overview");
   }, [page, home.user?.role, !!home.csrf]);
   function nav(target: string) {
-    if (target === "CMS") { location.assign("/medlife_admin/#/CMS"); return; }
+    if (target === "CMS" && user?.role !== "manager") { location.assign("/medlife_admin/#/CMS"); return; }
     fail("");
     open("");
     if (
@@ -253,7 +255,7 @@ function App() {
         await load();
         open("Success");
       } else {
-        const result = await api<{ role: string }>("auth/", home.csrf, {
+        const result = await api<{ role?: string; detail?: string }>("auth/", home.csrf, {
           ...data,
           mode:
             modal === "Register"
@@ -262,6 +264,12 @@ function App() {
                 ? "logout"
                 : "login",
         });
+        if (modal === "Register" && !result.role) {
+          go("Sign in");
+          setAuthNotice(result.detail || "Check your email, then sign in.");
+          return;
+        }
+        setAuthNotice("");
         await load();
         if (modal === "Logout") {
           go("Home");
@@ -518,6 +526,8 @@ function App() {
         </main>
       ) : page === "Reset" ? (
         <Recovery home={home} nav={nav} />
+      ) : page === "CMS" && user?.role === "manager" ? (
+        <DirectoryCms csrf={home.csrf} branchName={branches.find(b => b.id === user.branch)?.name || "Branch"} />
       ) : page === "CMS" ? (
         <main className="wrap blockSpace">Opening admin portal…</main>
       ) : isPublic(page) ? (
@@ -681,6 +691,7 @@ function App() {
                     ? "Create patient account"
                     : "Sign in to MedLife"}
                 </h3>
+                {authNotice && <p className="saved" role="status">{authNotice}</p>}
                 {modal === "Register" && (
                   <>
                     <label>

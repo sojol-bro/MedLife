@@ -5,11 +5,11 @@ from .models import User, Branch, Doctor, Patient
 
 class Accounts(UserAdmin):
     add_fieldsets = UserAdmin.add_fieldsets + (
-        ("MedLife", {"fields": ("email", "first_name", "role", "branch")}),
+        ("MedLife", {"fields": ("email", "first_name", "role", "branch", "supabase_id")}),
     )
     list_display = ("username", "email", "role", "branch", "is_active")
     list_filter = ("branch", "role", "is_active")
-    fieldsets = UserAdmin.fieldsets + (("MedLife", {"fields": ("role", "branch")}),)
+    fieldsets = UserAdmin.fieldsets + (("MedLife", {"fields": ("role", "branch", "supabase_id")}),)
 
 
 admin.site.register(User, Accounts)
@@ -26,8 +26,8 @@ class BranchAdmin(admin.ModelAdmin):
 
 @admin.register(Doctor)
 class DoctorAdmin(admin.ModelAdmin):
-    list_display = ("name", "specialty", "account")
-    list_filter = ("specialty",)
+    list_display = ("name", "specialty", "supabase_id", "is_active", "account")
+    list_filter = ("specialty", "is_active")
     search_fields = ("name",)
 
 

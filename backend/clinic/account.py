@@ -2,6 +2,7 @@ from django.contrib.auth.tokens import default_token_generator
 from django.contrib.auth.password_validation import validate_password
 from django.views.decorators.cache import never_cache
 from django.core.exceptions import ValidationError
+from django.conf import settings
 from hashlib import sha256
 from rest_framework.throttling import SimpleRateThrottle
 from .email_delivery import enqueue
@@ -28,6 +29,8 @@ class ResetLimit(SimpleRateThrottle):
 @transaction.atomic
 def reset(request):
     SessionAuthentication().enforce_csrf(request)
+    if not settings.DEBUG:
+        return Response({"detail": "Password recovery for Supabase Auth accounts is not configured in this app."}, status=503)
     data = request.data
     if data.get("uid"):
         with transaction.atomic():
